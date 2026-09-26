@@ -27,6 +27,8 @@ header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;ba
 .logo{font-size:16px;font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
 .logo-icon{width:26px;height:26px;background:var(--ink);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
 .hsep{width:1px;height:22px;background:var(--border)}
+#btn-savefolder.sf-active{color:var(--emerald);border-color:var(--emerald)}
+#btn-savefolder.sf-unsupported{opacity:.45;cursor:not-allowed}
 .hactions{display:flex;align-items:center;gap:6px;margin-left:auto}
 .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:var(--radius-sm);font:500 13px 'DM Sans',sans-serif;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
 .btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--border)}
@@ -211,6 +213,9 @@ input[type=file]{display:none}
 #preview-modal.visible{display:flex}
 /* prev-canvas-outer: see below in edit panel section */
 #preview-canvas{max-width:100%;max-height:100%;border-radius:var(--radius);box-shadow:0 8px 40px rgba(0,0,0,.45);display:block}
+/* Au-delà de 100%, on laisse le canvas dépasser sa zone (scroll) au lieu de le
+   recomprimer à la taille dispo — sinon le bouton "+" n'avait aucun effet visuel. */
+#preview-canvas.zoomed-in{max-width:none;max-height:none}
 .prev-doc-arrow{
   display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;
   background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
@@ -341,7 +346,7 @@ input[type=file]{display:none}
 .print-info strong{color:var(--ink)}
 
 /* export modal (telechargement + compression + impression) — v2 allegee */
-.modal-box.dl-modal{min-width:440px;max-width:460px;padding:20px 20px 18px;gap:14px}
+.modal-box.dl-modal{min-width:520px;max-width:600px;padding:20px 20px 18px;gap:14px;overflow-x:hidden}
 .dl-head{display:flex;align-items:center;gap:12px}
 .dl-head-icon{width:36px;height:36px;border-radius:10px;background:var(--coral);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
 .dl-head .modal-title{font-size:15px}
@@ -354,10 +359,11 @@ input[type=file]{display:none}
 .dl-hint{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text2);background:var(--surface2);border-radius:var(--radius-sm);padding:9px 11px;line-height:1.5}
 .dl-hint i{color:var(--emerald);margin-top:2px;flex-shrink:0}
 /* option cards (impression / compression) */
-.dl-cards-row{display:flex;gap:8px}
+.dl-cards-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .dl-card{flex:1;display:flex;align-items:center;gap:8px;padding:9px 10px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;background:var(--surface2);transition:all .15s}
 .dl-card:hover{border-color:var(--border2)}
 .dl-card.active{border-color:var(--coral);background:var(--glow)}
+.dl-card.disabled{opacity:.4;cursor:not-allowed;pointer-events:none}
 .dl-option-icon{width:26px;height:26px;border-radius:7px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text3);font-size:11px;flex-shrink:0;transition:all .15s}
 .dl-card.active .dl-option-icon{color:var(--coral);border-color:var(--coral)}
 .dl-option-title{font-size:12px;font-weight:600;color:var(--ink);flex:1}
@@ -503,6 +509,7 @@ input[type=file]{display:none}
   flex:1;display:flex;flex-direction:row;min-height:0;overflow:hidden;
 }
 #prev-canvas-row{flex:1;display:flex;align-items:center;justify-content:center;gap:16px;padding:16px 20px;min-height:0;overflow:hidden;position:relative;}
+#prev-stage{flex:1;align-self:stretch;min-width:0;display:flex;align-items:center;justify-content:center;overflow:auto;position:relative;}
 #edit-side-panel{
   display:none;flex-direction:column;
   width:210px;flex-shrink:0;align-self:stretch;
@@ -1176,6 +1183,7 @@ input[type=file]{display:none}
     <button class="btn btn-ghost btn-sm" id="btn-merge-all" title="Fusionner tous les documents en un seul PDF" style="color:var(--emerald);border-color:var(--emerald)"><i class="fa-solid fa-layer-group"></i> <span class="btn-lbl">Tout fusionner</span></button>
     <div class="hsep"></div>
     <button class="btn btn-icon" id="btn-history" title="Historique des exports"><i class="fa-solid fa-clock-rotate-left"></i></button>
+    <button class="btn btn-ghost btn-sm" id="btn-savefolder" title="Choisir un dossier de téléchargement (évite de le redemander à chaque fichier)"><i class="fa-solid fa-folder-open"></i> <span class="btn-lbl">Dossier</span></button>
     <div class="hsep"></div>
     <button class="btn btn-primary" id="btn-merge" disabled><i class="fa-solid fa-download"></i> Télécharger</button>
   </div>
@@ -1305,7 +1313,7 @@ input[type=file]{display:none}
     </div>
     <div id="prev-canvas-row">
       <button class="prev-doc-arrow" id="prev-doc-prev" title="PDF précédent (Ctrl+←)"><i class="fa-solid fa-angles-left"></i><span class="prev-doc-arrow-label">PDF préc.</span></button>
-      <canvas id="preview-canvas"></canvas>
+      <div id="prev-stage"><canvas id="preview-canvas"></canvas></div>
       <button class="prev-doc-arrow" id="prev-doc-next" title="PDF suivant (Ctrl+→)"><i class="fa-solid fa-angles-right"></i><span class="prev-doc-arrow-label">PDF suiv.</span></button>
     </div>
     <div id="edit-side-panel">
@@ -1698,6 +1706,16 @@ input[type=file]{display:none}
       <button class="prev-ctrl-btn" id="prev-sign-burn-btn" style="display:none;color:rgba(255,255,255,.9);background:rgba(0,100,102,.35);border:1px solid rgba(0,100,102,.5);gap:8px;" title="Graver la signature dans le PDF"><i class="fa-solid fa-fire"></i> Graver dans le PDF</button>
     </div>
     <div class="prev-ctrl-sep"></div>
+    <div class="prev-ctrl-group">
+      <button class="prev-ctrl-btn icon-only" id="prev-page-rot" title="Pivoter cette page (90°)"><i class="fa-solid fa-rotate" style="font-size:12px"></i></button>
+      <button class="prev-ctrl-btn icon-only danger" id="prev-page-del" title="Supprimer cette page"><i class="fa-solid fa-trash" style="font-size:12px"></i></button>
+    </div>
+    <div class="prev-ctrl-sep"></div>
+    <div class="prev-ctrl-group">
+      <button class="prev-ctrl-btn icon-only" id="prev-doc-rot" title="Pivoter tout le document (90°)"><i class="fa-solid fa-rotate"></i></button>
+      <button class="prev-ctrl-btn icon-only danger" id="prev-doc-del" title="Supprimer ce document"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    <div class="prev-ctrl-sep"></div>
     <span id="prev-doc-num" style="font-size:11px;color:rgba(255,255,255,.4);font-family:'DM Mono',monospace;white-space:nowrap;flex-shrink:0;"></span>
   </div>
   <div class="sign-placement-bar" id="sign-placement-bar">
@@ -1947,6 +1965,11 @@ input[type=file]{display:none}
           <div class="dl-option-icon"><i class="fa-solid fa-compress"></i></div>
           <div class="dl-option-title">Compresser</div>
           <span class="dl-switch"><input type="checkbox" id="export-compress-toggle"><span class="dl-switch-track"></span></span>
+        </label>
+        <label class="dl-card" id="export-zip-section">
+          <div class="dl-option-icon"><i class="fa-solid fa-file-zipper"></i></div>
+          <div class="dl-option-title">ZIP</div>
+          <span class="dl-switch"><input type="checkbox" id="export-zip-toggle"><span class="dl-switch-track"></span></span>
         </label>
       </div>
 
@@ -2621,10 +2644,11 @@ var Pages={
     var docName=f.doc.name.replace(/\.pdf$/i,'');
     var pageIdx=f.doc.pages.indexOf(f.page)+1;
     var fn=docName+'_p'+pageIdx+'.png';
-    var a=document.createElement('a');
-    a.href=canvas.toDataURL('image/png');
-    a.download=fn;a.click();
-    Toast.show('"'+fn+'" exporté','success');
+    canvas.toBlob(function(blob){
+      if(!blob)return;
+      download(blob,fn,'image/png');
+      Toast.show('"'+fn+'" exporté','success');
+    },'image/png');
   }
 };
 
@@ -2633,7 +2657,12 @@ var Render={
   renderThumb:async function(pid){
     var f=Pages.find(pid);if(!f)return;
     var wrap=document.querySelector('.thumb-canvas-wrap[data-pid="'+pid+'"]');if(!wrap)return;
-    wrap.innerHTML='<div class="thumb-loading"></div>';
+    // Si une vignette est déjà affichée (ex: re-rendu suite à un changement de
+    // zoom), on la laisse en place le temps du nouveau rendu au lieu de la
+    // remplacer par un spinner : elle se redimensionne déjà en CSS (width:100%)
+    // et ça évite l'effet "l'image rétrécit" pendant que le zoom se met à jour.
+    var hadCanvas=!!wrap.querySelector('canvas');
+    if(!hadCanvas)wrap.innerHTML='<div class="thumb-loading"></div>';
     try{
       var pdfPage=await f.doc.pdfDoc.getPage(f.page.pi+1);
       var scale=(120*S.zoom)/pdfPage.getViewport({scale:1}).width;
@@ -2663,6 +2692,26 @@ var Render={
     var c=document.getElementById('preview-canvas');
     c.width=vp.width;c.height=vp.height;
     await pdfPage.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    // Taille d'AFFICHAGE réelle du canvas. En dessous/à 100%, on laisse le CSS
+    // (max-width/max-height:100%) faire l'ajustement "à la fenêtre" comme avant.
+    // Au-dessus de 100%, on fixe explicitement une taille plus grande que la zone
+    // dispo et on désactive ce plafond CSS : c'est ce qui manquait pour que le
+    // zoom soit visible (avant, le canvas était toujours re-comprimé à la taille
+    // de la zone, quel que soit le niveau de zoom demandé).
+    var stage=document.getElementById('prev-stage');
+    if(scale>1&&stage){
+      var vp1=pdfPage.getViewport({scale:1,rotation:rot});
+      var stageW=stage.clientWidth,stageH=stage.clientHeight;
+      var fit=(stageW>0&&stageH>0)?Math.min(stageW/vp1.width,stageH/vp1.height):1;
+      if(fit>0&&isFinite(fit)){
+        c.style.width=Math.round(vp1.width*fit*scale)+'px';
+        c.style.height=Math.round(vp1.height*fit*scale)+'px';
+        c.classList.add('zoomed-in');
+      }
+    }else{
+      c.style.width='';c.style.height='';
+      c.classList.remove('zoomed-in');
+    }
   }
 };
 
@@ -2746,7 +2795,7 @@ var DD={
 
 // MERGE
 var Merge={
-  start:async function(docIds){
+  start:async function(docIds,zipOn){
     var docs=S.docs.filter(function(d){return !d._ghost&&d.pages.length&&(!docIds||docIds.indexOf(d.id)!==-1);});
     if(!docs.length){Toast.show('Aucune page','error');return;}
     if(!checkLibs())return;
@@ -2771,9 +2820,40 @@ var Merge={
         Signature._resetAllAnnotations();
       }
     }
+    if(zipOn){
+      await Merge.zipDocs(docs.map(function(d){return d.id;}));
+      return;
+    }
     for(var i=0;i<docs.length;i++){
       await Split.exportDoc(docs[i].id);
     }
+  },
+  // Exporte chaque document coché puis regroupe le tout dans un seul fichier .zip
+  // (un seul téléchargement au lieu d'un par document — évite les popups répétées
+  // du navigateur, notamment sur Firefox qui ne permet pas de choisir un dossier fixe).
+  zipDocs:async function(docIds){
+    var files=[];
+    for(var i=0;i<docIds.length;i++){
+      await Split.exportDoc(docIds[i],function(bytes,fn){
+        // Évite les doublons de nom dans le zip
+        var name=fn,n=1;
+        while(files.some(function(f){return f.fn===name;})){name=fn.replace(/\.pdf$/i,'')+'_'+(++n)+'.pdf';}
+        files.push({bytes:bytes,fn:name});
+      });
+    }
+    if(!files.length){Toast.show('Aucun fichier a regrouper','error');return;}
+    UI.showProgress(true);UI.setProgress(0,'Compression en ZIP...');
+    try{
+      var JSZip=await Lib.jszip();
+      var zip=new JSZip();
+      files.forEach(function(f){zip.file(f.fn,f.bytes);});
+      var zipBlob=await zip.generateAsync({type:'blob'},function(meta){UI.setProgress(Math.round(meta.percent),'Compression en ZIP...');});
+      var zipName='documents_'+files.length+'.zip';
+      download(zipBlob,zipName,'application/zip');
+      History.add({name:zipName,date:formatDate(),pages:files.length,size:formatSize(zipBlob.size)});
+      Toast.show(files.length+' documents regroupes dans "'+zipName+'"','success');
+    }catch(e){Toast.show('Erreur ZIP: '+e.message,'error');}
+    finally{UI.showProgress(false);}
   },
 };
 
@@ -2997,7 +3077,7 @@ var Split={
   },
 
   // Export direct d'un doc (depuis le bouton dans le card header)
-  exportDoc:async function(docId){
+  exportDoc:async function(docId,collectFn){
     if(!checkLibs())return;
     // Si l'aperçu de CE document est actuellement ouvert avec des annotations
     // (gomme, texte, tampons...) pas encore enregistrées (bouton "Enregistrer"
@@ -3098,9 +3178,12 @@ var Split={
       UI.setProgress(98,'Enregistrement...');await tick();
       var bytes=await out.save();
       var fn=doc.name.replace(/\.pdf$/i,'')+'.pdf';
-      download(bytes,fn,'application/pdf');
-      History.add({name:fn,date:formatDate(),pages:out.getPageCount(),size:formatSize(bytes.length)});
-      Toast.show('"'+fn+'" téléchargé','success');
+      if(collectFn){collectFn(bytes,fn,out.getPageCount());}
+      else{
+        download(bytes,fn,'application/pdf');
+        History.add({name:fn,date:formatDate(),pages:out.getPageCount(),size:formatSize(bytes.length)});
+        Toast.show('"'+fn+'" téléchargé','success');
+      }
     }catch(e){RedactionChoice.reset();Toast.show('Erreur: '+e.message,'error');console.error(e);}
     finally{UI.showProgress(false);}
   }
@@ -3147,7 +3230,23 @@ var Preview={pages:[],idx:0,scale:1,_openedAt:0,_lastRenderedPage:null,
     if(prevCanvas)prevCanvas.classList.remove('editing');
   },
   render:async function(){
-    var pg=this.pages[this.idx];if(!pg)return;
+    // Recalcule pages/idx depuis l'état courant de S.docs en se repérant par
+    // l'identifiant de page (et non plus par index brut). Corrige le décalage
+    // de numérotation qui pouvait apparaître en plein écran après un
+    // réordonnancement, une suppression ou une rotation de document survenus
+    // pendant que l'aperçu était ouvert : l'ancien tableau this.pages n'était
+    // recalculé qu'à l'ouverture (open()), jamais remis à jour ensuite.
+    var refPid=this.pages[this.idx]?this.pages[this.idx].id:null;
+    this.pages=S.docs.flatMap(function(d){return d.pages;});
+    if(refPid!=null){
+      var ni=this.pages.findIndex(function(p){return p.id===refPid;});
+      if(ni>=0)this.idx=ni;
+    }
+    if(this.idx>=this.pages.length)this.idx=this.pages.length-1;
+    if(this.idx<0)this.idx=0;
+    var pg=this.pages[this.idx];if(!pg){this.close();return;}
+    var stageEl=document.getElementById('prev-stage');
+    if(stageEl){stageEl.scrollTop=0;stageEl.scrollLeft=0;}
     document.getElementById('prev-num').textContent=(this.idx+1)+' / '+this.pages.length;
     // Update doc name display
     var doc=this.getDoc();
@@ -3829,7 +3928,65 @@ function tick(){return new Promise(function(r){setTimeout(r,0);});}
 function checkLibs(){if(!window.PDFLib||!window.PDFLib.PDFDocument){Toast.show('pdf-lib non charge','error');return false;}return true;}
 function formatSize(bytes){if(bytes<1024)return bytes+'o';if(bytes<1024*1024)return (bytes/1024).toFixed(0)+'ko';return (bytes/(1024*1024)).toFixed(1)+'Mo';}
 function formatDate(){var d=new Date();return d.toLocaleDateString('fr-FR')+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
-function download(data,name,type){var blob=new Blob([data],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},15000);}
+// ── Dossier de téléchargement mémorisé (File System Access API) ──────────
+// Permet de choisir UNE fois un dossier ; tous les fichiers générés ensuite
+// (PDF fusionnés, exports, images...) s'y enregistrent directement, sans
+// redemander l'emplacement à chaque téléchargement. Uniquement disponible
+// sur Chrome/Edge desktop ; sur les autres navigateurs, on retombe sur le
+// téléchargement classique (comportement inchangé).
+var SaveTarget={
+  dirHandle:null,
+  supported:function(){return typeof window.showDirectoryPicker==='function';},
+  ensure:async function(){
+    if(this.dirHandle)return this.dirHandle;
+    if(!this.supported())return null;
+    try{
+      this.dirHandle=await window.showDirectoryPicker({mode:'readwrite'});
+      Toast.show('Dossier "'+this.dirHandle.name+'" mémorisé : tous les fichiers de cette session s\'y enregistreront automatiquement.','success');
+    }catch(e){ /* annulé par l'utilisateur */ }
+    if(typeof updateSaveFolderBtn==='function')updateSaveFolderBtn();
+    return this.dirHandle;
+  },
+  reset:function(){this.dirHandle=null;if(typeof updateSaveFolderBtn==='function')updateSaveFolderBtn();},
+  writeFile:async function(data,name){
+    if(!this.dirHandle)return false;
+    try{
+      if(this.dirHandle.queryPermission){
+        var perm=await this.dirHandle.queryPermission({mode:'readwrite'});
+        if(perm!=='granted'){
+          perm=await this.dirHandle.requestPermission({mode:'readwrite'});
+          if(perm!=='granted')return false;
+        }
+      }
+      var fh=await this.dirHandle.getFileHandle(name,{create:true});
+      var w=await fh.createWritable();
+      await w.write(data);
+      await w.close();
+      return true;
+    }catch(e){console.error('SaveTarget.writeFile',e);return false;}
+  }
+};
+function download(data,name,type){
+  if(SaveTarget.dirHandle){
+    SaveTarget.writeFile(data,name).then(function(ok){
+      if(ok)Toast.show('"'+name+'" enregistré','success');
+      else _downloadViaAnchor(data,name,type);
+    });
+    return;
+  }
+  _downloadViaAnchor(data,name,type);
+}
+function _downloadViaAnchor(data,name,type){var blob=new Blob([data],{type:type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(function(){URL.revokeObjectURL(url);},15000);}
+function updateSaveFolderBtn(){
+  var btn=document.getElementById('btn-savefolder');if(!btn)return;
+  if(SaveTarget.dirHandle){
+    btn.classList.add('sf-active');
+    btn.title='Dossier de téléchargement : "'+SaveTarget.dirHandle.name+'" (clic pour changer)';
+  }else{
+    btn.classList.remove('sf-active');
+    btn.title='Choisir un dossier de téléchargement (évite de le redemander à chaque fichier)';
+  }
+}
 function showModal(id){document.getElementById(id).classList.add('visible');}
 function hideModal(id){document.getElementById(id).classList.remove('visible');}
 
@@ -4066,6 +4223,8 @@ var Export={
     });
     document.getElementById('export-print-toggle').checked=false;
     document.getElementById('export-compress-toggle').checked=false;
+    document.getElementById('export-zip-toggle').checked=false;
+    document.getElementById('export-zip-toggle').disabled=false;
     // Recharge les derniers reglages de compression / impression utilises
     var prefs=Export._loadPrefs();
     if(prefs.quality)document.getElementById('compress-quality').value=prefs.quality;
@@ -4098,15 +4257,24 @@ var Export={
   _sync:function(){
     var printOn=document.getElementById('export-print-toggle').checked;
     var compressOn=document.getElementById('export-compress-toggle').checked;
+    var zipToggle=document.getElementById('export-zip-toggle');
+    if(printOn){zipToggle.checked=false;zipToggle.disabled=true;}else{zipToggle.disabled=false;}
+    var zipOn=zipToggle.checked&&!printOn;
     document.getElementById('export-print-section').classList.toggle('active',printOn);
     document.getElementById('export-compress-section').classList.toggle('active',compressOn);
+    document.getElementById('export-zip-section').classList.toggle('active',zipOn);
+    document.getElementById('export-zip-section').classList.toggle('disabled',printOn);
     document.getElementById('export-print-body').classList.toggle('open',printOn);
     document.getElementById('export-compress-body').classList.toggle('open',compressOn);
     var hint=document.getElementById('export-doc-hint');
     if(printOn){
       hint.textContent='Les documents coches ci-dessus seront fusionnes en un seul PDF.';
+    }else if(compressOn&&zipOn){
+      hint.textContent='Chaque document coche sera compresse, puis tous regroupes dans un seul fichier .zip.';
     }else if(compressOn){
       hint.textContent='Chaque document coche sera compresse puis telecharge (un fichier par document).';
+    }else if(zipOn){
+      hint.textContent='Tous les documents coches seront regroupes dans un seul fichier .zip (un seul telechargement, pratique sur Firefox).';
     }else{
       hint.textContent='Chaque document coche sera telecharge separement, tel quel.';
     }
@@ -4175,14 +4343,15 @@ var Export={
     if(!checkLibs())return;
     var printOn=document.getElementById('export-print-toggle').checked;
     var compressOn=document.getElementById('export-compress-toggle').checked;
+    var zipOn=document.getElementById('export-zip-toggle').checked&&!printOn;
     var ids=Export._selectedIds();
     if(!ids.length){Toast.show('Selectionnez au moins un document','error');return;}
     hideModal('export-modal');
     Export._savePrefs();
 
     if(!printOn&&!compressOn){
-      // Aucune option activee : telechargement simple des documents coches, tels quels.
-      await Merge.start(ids);
+      // Aucune option activee : telechargement simple (ou regroupe en zip) des documents coches, tels quels.
+      await Merge.start(ids,zipOn);
       return;
     }
 
@@ -4210,10 +4379,12 @@ var Export={
         var msg=compressOn?'PDF impression + compression genere : '+pageCountOut+' pages ('+formatSize(origSize)+' -> '+formatSize(bytes.length)+')':'PDF impression genere : '+pageCountOut+' pages';
         Toast.show(msg,'success');
       }else{
-        // Compression seule, potentiellement sur plusieurs documents : un fichier compresse par document.
+        // Compression seule, potentiellement sur plusieurs documents : un fichier compresse par document
+        // (ou regroupes en un seul .zip si l'option est activee).
         var quality=parseInt(document.getElementById('compress-quality').value)/100;
         var dpi=parseInt(document.getElementById('compress-dpi').value);
         var grayscale=document.getElementById('compress-grayscale').checked;
+        var zipFiles=[];
         for(var i=0;i<docsSubset.length;i++){
           var doc=docsSubset[i];
           var origBytes=S.bytes[doc.id];
@@ -4222,10 +4393,25 @@ var Export={
             UI.setProgress(Math.round((i*100+p)/docsSubset.length),'Document '+(i+1)+'/'+docsSubset.length+' — '+label);
           });
           var fn=doc.name.replace(/\.pdf$/i,'')+'_compresse.pdf';
-          download(res.bytes,fn,'application/pdf');
-          History.add({name:fn,date:formatDate(),pages:res.pageCount,size:formatSize(res.bytes.length)});
-          Toast.show('"'+fn+'" compresse : '+formatSize(origBytes.length)+' -> '+formatSize(res.bytes.length),'success');
+          if(zipOn){
+            zipFiles.push({bytes:res.bytes,fn:fn});
+          }else{
+            download(res.bytes,fn,'application/pdf');
+            History.add({name:fn,date:formatDate(),pages:res.pageCount,size:formatSize(res.bytes.length)});
+            Toast.show('"'+fn+'" compresse : '+formatSize(origBytes.length)+' -> '+formatSize(res.bytes.length),'success');
+          }
           await tick();
+        }
+        if(zipOn&&zipFiles.length){
+          UI.setProgress(98,'Compression en ZIP...');await tick();
+          var JSZip=await Lib.jszip();
+          var zip=new JSZip();
+          zipFiles.forEach(function(f){zip.file(f.fn,f.bytes);});
+          var zipBlob=await zip.generateAsync({type:'blob'});
+          var zipName='documents_compresses_'+zipFiles.length+'.zip';
+          download(zipBlob,zipName,'application/zip');
+          History.add({name:zipName,date:formatDate(),pages:zipFiles.length,size:formatSize(zipBlob.size)});
+          Toast.show(zipFiles.length+' documents compresses regroupes dans "'+zipName+'"','success');
         }
       }
     }catch(e){console.error(e);Toast.show('Erreur: '+e.message,'error');}
@@ -10642,11 +10828,7 @@ var SelectTool={
     out.getContext('2d').drawImage(canvas,sx,sy,sw,sh,0,0,sw,sh);
     out.toBlob(function(blob){
       if(!blob){Toast.show('Échec de l\'extraction','error');return;}
-      var url=URL.createObjectURL(blob);
-      var a=document.createElement('a');
-      a.href=url;a.download='extrait-'+Date.now()+'.png';
-      document.body.appendChild(a);a.click();a.remove();
-      setTimeout(function(){URL.revokeObjectURL(url);},1000);
+      download(blob,'extrait-'+Date.now()+'.png','image/png');
       Toast.show('Image extraite');
     },'image/png');
   },
@@ -11065,6 +11247,38 @@ var Tour={
   document.getElementById('prev-doc-next').addEventListener('click',function(){Preview.nextDoc();});
   document.getElementById('prev-zin').addEventListener('click',function(){Preview.zin();});
   document.getElementById('prev-zout').addEventListener('click',function(){Preview.zout();});
+  // Pivoter / supprimer le document courant depuis le plein écran
+  document.getElementById('prev-page-rot').addEventListener('click',function(){
+    var pg=Preview.pages[Preview.idx];if(!pg)return;
+    Pages.rot(pg.id,90);
+    UI.renderAll();
+    Preview.render();
+    Toast.show('Page pivotée','success');
+  });
+  document.getElementById('prev-page-del').addEventListener('click',function(){
+    var pg=Preview.pages[Preview.idx];if(!pg)return;
+    if(!confirm('Supprimer cette page ? Cette action est irréversible.'))return;
+    Pages.del(pg.id);
+    UI.renderAll();
+    Preview.render();
+    Toast.show('Page supprimée','success');
+  });
+  document.getElementById('prev-doc-rot').addEventListener('click',function(){
+    var doc=Preview.getDoc();if(!doc)return;
+    Undo.push();
+    doc.pages.forEach(function(p){p.rot=((p.rot+90)%360+360)%360;delete S.cache[p.id];});
+    UI.renderAll();
+    Preview.render();
+    Toast.show('Document pivoté','success');
+  });
+  document.getElementById('prev-doc-del').addEventListener('click',function(){
+    var doc=Preview.getDoc();if(!doc)return;
+    if(!confirm('Supprimer le document "'+doc.name+'" ? Cette action est irréversible.'))return;
+    var name=doc.name;
+    Files.remove(doc.id);
+    Toast.show('"'+name+'" supprimé','success');
+    Preview.render();
+  });
   // Preview rename
   document.getElementById('prev-name-span').addEventListener('click',function(){Preview._startRename();});
   document.getElementById('prev-name-hint').addEventListener('click',function(){Preview._startRename();});
@@ -11127,6 +11341,26 @@ var Tour={
 
   // History
   document.getElementById('btn-history').addEventListener('click',function(){History.open();});
+  // Dossier de téléchargement mémorisé pour la session (voir SaveTarget)
+  (function(){
+    var btn=document.getElementById('btn-savefolder');
+    if(!btn)return;
+    if(!SaveTarget.supported()){
+      btn.classList.add('sf-unsupported');
+      btn.title='Sélection de dossier non disponible dans ce navigateur (fonctionne sur Chrome ou Edge, sur ordinateur).';
+    }
+    btn.addEventListener('click',async function(){
+      if(!SaveTarget.supported()){
+        Toast.show('Fonctionnalité non disponible dans ce navigateur (essayez Chrome ou Edge, sur ordinateur).','error');
+        return;
+      }
+      if(SaveTarget.dirHandle){
+        if(!confirm('Dossier de téléchargement actuel : "'+SaveTarget.dirHandle.name+'".\n\nChoisir un autre dossier ?'))return;
+        SaveTarget.reset();
+      }
+      await SaveTarget.ensure();
+    });
+  })();
   document.getElementById('history-close').addEventListener('click',function(){History.close();});
   document.getElementById('history-clear').addEventListener('click',function(){History.clear();});
 
@@ -11135,6 +11369,7 @@ var Tour={
   document.getElementById('export-ok').addEventListener('click',function(){Export.confirm();});
   document.getElementById('export-print-toggle').addEventListener('change',function(){Export._sync();});
   document.getElementById('export-compress-toggle').addEventListener('change',function(){Export._sync();});
+  document.getElementById('export-zip-toggle').addEventListener('change',function(){Export._sync();});
   document.getElementById('export-select-all').addEventListener('click',function(){Export.toggleAll();});
   document.getElementById('print-odd').addEventListener('change',function(){PrintPrep.updateInfo(Export._selectedDocs());Export._savePrefs();});
   document.getElementById('print-end').addEventListener('change',function(){PrintPrep.updateInfo(Export._selectedDocs());Export._savePrefs();});
