@@ -451,7 +451,12 @@
     <div id="dynamic-form"></div>
   </div>
   <div class="card">
-    <div class="card-title"><span class="card-title-icon"></span>Résultat</div>
+    <div class="card-title">
+      <span class="card-title-icon"></span>Résultat
+      <label style="margin-left:auto;font-size:0.7rem;font-weight:600;display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:normal;cursor:pointer;color:var(--ink-light);">
+        <input type="checkbox" id="biblio-toggle" onchange="toggleBiblioMode()" style="width:auto;accent-color:var(--accent);"> Mode biblio (Nom Prénom)
+      </label>
+    </div>
     <div class="result-box" id="result-box"><span class="result-placeholder">La citation générée apparaîtra ici…</span></div>
     <div class="result-actions" id="result-actions" style="display:none;">
       <button class="btn btn-copy" onclick="copyCitation()"><i class="fas fa-copy"></i> Copier</button>
@@ -465,6 +470,7 @@
         <span class="card-title-icon"></span>Historique
         <span class="history-count" id="history-count">0</span>
       </div>
+      <button class="btn btn-secondary" id="sort-toggle-btn" style="font-size:0.8rem;padding:6px 18px;" onclick="toggleHistorySort()"><i class="fas fa-sort-alpha-down"></i> Trier A→Z</button>
       <button class="btn btn-secondary" style="font-size:0.8rem;padding:6px 18px;" onclick="clearHistory()"><i class="fas fa-trash-alt"></i> Tout effacer</button>
     </div>
     <div id="history-list" class="history-list"><p class="history-empty">Aucune citation sauvegardée.</p></div>
@@ -2006,6 +2012,7 @@ const TYPES = {
     { id:'isbn', label:'ISBN', required:false, full:true, hint:'ex: 9782070368228 — scanner auto' },
     { id:'prenoms', label:'Prénom(s)', required:true },
     { id:'noms', label:'Nom(s)', required:true },
+    { id:'autres_auteurs', label:'Autres auteurs', required:false, full:true, type:'textarea', hint:'Un co-auteur par ligne : Prénom Nom (laisser vide si auteur unique)' },
     { id:'titre', label:'Titre', required:true, full:true },
     { id:'ville', label:'Ville d\'édition', required:true },
     { id:'editeur', label:'Éditeur', required:true },
@@ -2015,12 +2022,14 @@ const TYPES = {
   ] },
   periodique:{ label:'Périodique', icon:'fas fa-newspaper', fields:[
     { id:'prenoms', label:'Prénom(s)', required:true }, { id:'noms', label:'Nom(s)', required:true },
+    { id:'autres_auteurs', label:'Autres auteurs', required:false, full:true, type:'textarea', hint:'Un co-auteur par ligne : Prénom Nom (laisser vide si auteur unique)' },
     { id:'titre', label:'Titre de l\'article', required:true, full:true }, { id:'ville', label:'Ville d\'édition', required:true },
     { id:'journal', label:'Journal', required:true }, { id:'date', label:'Date', required:true, type:'date' },
     { id:'page', label:'Page(s)', required:false }, { id:'url', label:'URL', required:false, full:true, type:'url' }
   ] },
   musique:{ label:'Musique', icon:'fas fa-music', fields:[
     { id:'prenoms', label:'Prénom(s)', required:true }, { id:'noms', label:'Nom(s)', required:true },
+    { id:'autres_auteurs', label:'Autres auteurs', required:false, full:true, type:'textarea', hint:'Un co-auteur par ligne : Prénom Nom (laisser vide si auteur unique)' },
     { id:'titre', label:'Titre', required:true }, { id:'min', label:'Durée (min)', required:true, type:'number' },
     { id:'sec', label:'Durée (sec)', required:true, type:'number' }, { id:'album', label:'Album', required:true },
     { id:'ville', label:'Ville', required:true }, { id:'producteur', label:'Producteur', required:true },
@@ -2028,6 +2037,7 @@ const TYPES = {
   ] },
   video:{ label:'Vidéo', icon:'fas fa-video', fields:[
     { id:'prenoms', label:'Prénom(s)', required:true }, { id:'noms', label:'Nom(s)', required:true },
+    { id:'autres_auteurs', label:'Autres auteurs', required:false, full:true, type:'textarea', hint:'Un co-auteur par ligne : Prénom Nom (laisser vide si auteur unique)' },
     { id:'titre', label:'Titre', required:true, full:true }, { id:'ville', label:'Ville', required:true },
     { id:'editeur', label:'Éditeur', required:true }, { id:'collection', label:'Collection', required:false },
     { id:'annee', label:'Année', required:true, type:'number' }, { id:'min', label:'Durée (min)', required:true, type:'number' },
@@ -2035,6 +2045,7 @@ const TYPES = {
   ] },
   revue:{ label:'Revue', icon:'fas fa-graduation-cap', fields:[
     { id:'prenoms', label:'Prénom(s) auteur', required:true }, { id:'noms', label:'Nom(s) auteur', required:true },
+    { id:'autres_auteurs', label:'Autres auteurs', required:false, full:true, type:'textarea', hint:'Un co-auteur par ligne : Prénom Nom (laisser vide si auteur unique)' },
     { id:'titre_article', label:'Titre article', required:true, full:true }, { id:'prenoms_dir', label:'Prénom(s) dir.', required:false },
     { id:'noms_dir', label:'Nom(s) dir.', required:false }, { id:'titre_numero', label:'Titre du numéro', required:true, full:true },
     { id:'ville', label:'Ville', required:true }, { id:'titre_revue', label:'Titre revue', required:true },
@@ -2054,6 +2065,7 @@ const TYPES = {
   ] },
   dictionnaire:{ label:'Dictionnaire', icon:'fas fa-book-open', fields:[
     { id:'prenoms', label:'Prénom(s)', required:true }, { id:'noms', label:'Nom(s)', required:true },
+    { id:'autres_auteurs', label:'Autres directeurs', required:false, full:true, type:'textarea', hint:'Un co-directeur par ligne : Prénom Nom (laisser vide si dir. unique)' },
     { id:'titre', label:'Titre', required:true, full:true }, { id:'volume', label:'Volume', required:false },
     { id:'ville', label:'Ville', required:true }, { id:'editeur', label:'Éditeur', required:true },
     { id:'annee', label:'Année', required:true, type:'number' }, { id:'page', label:'Page(s)', required:false },
@@ -2066,19 +2078,52 @@ function formatDateFR(d){ if(!d) return ''; const m=['janvier','février','mars'
 function todayFR(){ return formatDateFR(new Date().toISOString().split('T')[0]); }
 function formatDuration(min,sec){ return `${String(parseInt(min)||0).padStart(2,'0')} min. ${String(parseInt(sec)||0).padStart(2,'0')} sec.`; }
 
+// Retire les guillemets (droits, courbes ou français) déjà présents en
+// début/fin de valeur, pour éviter un double guillemetage du type « "Titre" ».
+function stripQuotes(s){
+  if(!s) return s;
+  return String(s).trim().replace(/^[«»"“”'’‘]+/, '').replace(/[«»"“”'’‘]+$/, '').trim();
+}
+
+// Assemble une liste d'auteurs à partir de l'auteur principal (prenoms+noms)
+// et d'auteurs additionnels saisis un par ligne dans le champ "autres_auteurs".
+// Règle usuelle : "A" / "A et B" / "A, B et C" / "A et al." au-delà de 3 auteurs.
+function formatAuthors(prenoms, noms, autres){
+  let list=[];
+  let principal = biblioMode
+    ? (noms && prenoms ? `${noms}, ${prenoms}` : `${noms||''}${prenoms||''}`.trim())
+    : `${prenoms||''} ${noms||''}`.trim();
+  if(principal) list.push(principal);
+  if(autres){
+    autres.split('\n').map(s=>s.trim()).filter(Boolean).forEach(l=>list.push(l));
+  }
+  if(list.length===0) return '';
+  if(list.length===1) return list[0];
+  if(list.length<=3) return list.slice(0,-1).join(', ')+' et '+list[list.length-1];
+  return list[0]+' et al.';
+}
+
 const GENERATORS = {
-  ouvrage:d=>`${d.prenoms} ${d.noms}, <em>${d.titre}</em>, ${d.ville}, ${d.editeur}${d.collection?`, coll. « ${d.collection} `:''}, ${d.annee}${d.page?`, p. ${d.page}`:''}.`,
-  periodique:d=>`${d.prenoms} ${d.noms}, « ${d.titre} », ${d.ville}, <em>${d.journal}</em>, ${formatDateFR(d.date)}${d.page?`, p. ${d.page}`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
-  musique:d=>`${d.prenoms} ${d.noms}, « ${d.titre} », ${formatDuration(d.min,d.sec)}, dans l'album <em>${d.album}</em>, ${d.ville}, ${d.producteur}, ${d.annee}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
-  video:d=>`${d.prenoms} ${d.noms}, <em>${d.titre}</em>, ${d.ville}, ${d.editeur}${d.collection?`, coll. « ${d.collection} `:''}, ${d.annee}, ${formatDuration(d.min,d.sec)}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
-  revue:d=>`${d.prenoms} ${d.noms}, « ${d.titre_article} »${(d.prenoms_dir&&d.noms_dir)?`, dans ${d.prenoms_dir} ${d.noms_dir} (dir)` : ''}, <em>${d.titre_numero}</em>, ${d.ville}, <em>${d.titre_revue}</em>${d.numero?`, n°${d.numero}`:''}, ${d.annee}${d.page?`, p. ${d.page}`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
+  ouvrage:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)}, <em>${d.titre}</em>, ${d.ville}, ${d.editeur}${d.collection?`, coll. « ${stripQuotes(d.collection)} »`:''}, ${d.annee}${d.page?`, ${d.page} p.`:''}.`,
+  periodique:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)}, « ${stripQuotes(d.titre)} », ${d.ville}, <em>${d.journal}</em>, ${formatDateFR(d.date)}${d.page?`, ${d.page} p.`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
+  musique:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)}, « ${stripQuotes(d.titre)} », ${formatDuration(d.min,d.sec)}, dans l'album <em>${d.album}</em>, ${d.ville}, ${d.producteur}, ${d.annee}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
+  video:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)}, <em>${d.titre}</em>, ${d.ville}, ${d.editeur}${d.collection?`, coll. « ${stripQuotes(d.collection)} »`:''}, ${d.annee}, ${formatDuration(d.min,d.sec)}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
+  revue:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)}, « ${stripQuotes(d.titre_article)} »${(d.prenoms_dir&&d.noms_dir)?`, dans ${d.prenoms_dir} ${d.noms_dir} (dir)` : ''}, <em>${d.titre_numero}</em>, ${d.ville}, <em>${d.titre_revue}</em>${d.numero?`, n°${d.numero}`:''}, ${d.annee}${d.page?`, ${d.page} p.`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
   loi:d=>`${d.type_acte} n°${d.numero_loi} du ${formatDateFR(d.date_loi)}${d.article?` - art. ${d.article}`:''}${d.recueil?`, ${d.recueil} [en ligne]`:''}${d.numero_article&&d.date_vigueur?`, Article ${d.numero_article} version en vigueur depuis le ${formatDateFR(d.date_vigueur)}`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`,
-  siteweb:d=>`${d.auteur?d.auteur+', ':''}« ${d.titre} »${d.plateforme?`, ${d.plateforme}`:''}, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()}).`,
-  dictionnaire:d=>`${d.prenoms} ${d.noms} (dir), <em>${d.titre}</em>${d.volume?`, ${d.volume}`:''}, ${d.ville}, ${d.editeur}, ${d.annee}${d.page?`, p. ${d.page}`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`
+  siteweb:d=>{
+    let auteur=d.auteur, plateforme=d.plateforme;
+    if(auteur && !plateforme){ plateforme=auteur; auteur='Site officiel'; }
+    return `${auteur?auteur+', ':''}« ${stripQuotes(d.titre)} »${plateforme?`, ${plateforme}`:''}, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()}).`;
+  },
+  dictionnaire:d=>`${formatAuthors(d.prenoms,d.noms,d.autres_auteurs)} (dir), <em>${d.titre}</em>${d.volume?`, ${d.volume}`:''}, ${d.ville}, ${d.editeur}, ${d.annee}${d.page?`, ${d.page} p.`:''}${d.url?`, <a href="${d.url}" target="_blank">${d.url}</a> (consulté le : ${todayFR()})`:''}.`
 };
 
 let currentType=null, currentCitation='';
+let currentEditId=null;
+let currentFields={};
 let history=JSON.parse(localStorage.getItem('citatio_history')||'[]');
+let biblioMode = localStorage.getItem('citatio_biblio')==='1';
+let historySortAlpha = localStorage.getItem('citatio_sort')==='alpha';
 
 function renderTypeButtons(){
   const grid=document.getElementById('type-grid'); grid.innerHTML='';
@@ -2116,6 +2161,7 @@ function renderForm(key){
     let input;
     if(f.type==='select'){ input=document.createElement('select'); f.options.forEach(opt=>{let o=document.createElement('option'); o.value=opt; o.textContent=opt; input.appendChild(o);});}
     else if(f.type==='date'){ input=document.createElement('input'); input.type='date';}
+    else if(f.type==='textarea'){ input=document.createElement('textarea'); input.rows=2; if(f.hint) input.placeholder=f.hint;}
     else{ input=document.createElement('input'); input.type=f.type||'text'; if(f.hint) input.placeholder=f.hint;}
     input.id='f_'+f.id; input.required=!!f.required;
     group.appendChild(input);
@@ -2144,21 +2190,177 @@ function generateCitation(){
   });
   if(!valid){ showToast('⚠ Remplissez les champs obligatoires.'); return; }
   let data={}; TYPES[currentType].fields.forEach(f=>{ data[f.id]=v(f.id); });
+  currentFields=data;
   let html=GENERATORS[currentType](data);
   currentCitation=html; setResult(html);
+  // Les champs sont vidés une fois la citation générée ; les valeurs saisies
+  // restent disponibles via currentFields pour la sauvegarde / mise à jour.
+  clearFields();
+  // En mode édition, maintenir le bouton "Mettre à jour" ; sinon "Sauvegarder"
+  setTimeout(()=>updateSaveButton(!!currentEditId), 0);
 }
 function setResult(html){
   let box=document.getElementById('result-box'), actions=document.getElementById('result-actions');
   if(!html){ box.innerHTML='<span class="result-placeholder">La citation générée apparaîtra ici…</span>'; box.classList.remove('has-content'); actions.style.display='none'; currentCitation='';}
   else{ box.innerHTML=html; box.classList.add('has-content'); actions.style.display='flex';}
 }
-function copyCitation(){ if(!currentCitation) return; let d=document.createElement('div'); d.innerHTML=currentCitation; navigator.clipboard.writeText(d.textContent||d.innerText).then(()=>{ let c=document.getElementById('copy-confirm'); c.classList.add('show'); setTimeout(()=>c.classList.remove('show'),2000);});}
-function saveCitation(){ if(!currentCitation) return; let d=document.createElement('div'); d.innerHTML=currentCitation; let item={ id:Date.now(), type:currentType, typeLabel:TYPES[currentType].label, icon:TYPES[currentType].icon, html:currentCitation, text:d.textContent||d.innerText, date:new Date().toLocaleString('fr-FR') }; history.unshift(item); if(history.length>50) history=history.slice(0,50); localStorage.setItem('citatio_history',JSON.stringify(history)); renderHistory(); showToast('✓ Sauvegardée');}
-function renderHistory(){ let list=document.getElementById('history-list'), cnt=document.getElementById('history-count'); cnt.textContent=history.length; if(!history.length){ list.innerHTML='<p class="history-empty">Aucune citation sauvegardée.</p>'; return;} list.innerHTML=''; history.forEach(item=>{ let div=document.createElement('div'); div.className='history-item'; div.innerHTML=`<div class="history-item-content"><div class="history-type"><i class="${item.icon}"></i> ${item.typeLabel}</div><div class="history-text">${item.html}</div><div class="history-date"><i class="far fa-calendar-alt"></i> ${item.date}</div></div><div class="history-actions"><button class="btn-icon" onclick="copyHistoryItem(${item.id})"><i class="fas fa-copy"></i></button><button class="btn-icon danger" onclick="deleteHistoryItem(${item.id})"><i class="fas fa-trash-alt"></i></button></div>`; list.appendChild(div);});}
-function copyHistoryItem(id){ let item=history.find(h=>h.id===id); if(item) navigator.clipboard.writeText(item.text).then(()=>showToast('✓ Copié !'));}
+function copyCitation(){
+  if(!currentCitation) return;
+  let d=document.createElement('div'); d.innerHTML=currentCitation;
+  let plainText=d.textContent||d.innerText;
+  // Copie riche (italique préservé) via ClipboardItem si supporté
+  if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    let htmlBlob=new Blob([currentCitation],{type:'text/html'});
+    let textBlob=new Blob([plainText],{type:'text/plain'});
+    navigator.clipboard.write([new ClipboardItem({'text/html':htmlBlob,'text/plain':textBlob})])
+      .then(()=>{ let c=document.getElementById('copy-confirm'); c.classList.add('show'); setTimeout(()=>c.classList.remove('show'),2000); })
+      .catch(()=>{ navigator.clipboard.writeText(plainText).then(()=>{ let c=document.getElementById('copy-confirm'); c.classList.add('show'); setTimeout(()=>c.classList.remove('show'),2000); }); });
+  } else {
+    navigator.clipboard.writeText(plainText).then(()=>{ let c=document.getElementById('copy-confirm'); c.classList.add('show'); setTimeout(()=>c.classList.remove('show'),2000); });
+  }
+}
+function saveCitation(){
+  if(!currentCitation) return;
+  let d=document.createElement('div'); d.innerHTML=currentCitation;
+  // Utilise les valeurs capturées au moment du "Générer" (les champs du
+  // formulaire ont déjà été vidés à ce stade).
+  let fields={...currentFields};
+
+  if(currentEditId){
+    // Update existing item in-place
+    let idx=history.findIndex(h=>h.id===currentEditId);
+    if(idx!==-1){
+      history[idx]={...history[idx], html:currentCitation, text:d.textContent||d.innerText, fields, date:new Date().toLocaleString('fr-FR')+' (modifiée)'};
+      localStorage.setItem('citatio_history',JSON.stringify(history));
+      currentEditId=null;
+      renderHistory();
+      updateSaveButton(false);
+      clearFields();
+      setResult('');
+      showToast('✓ Citation modifiée');
+      return;
+    }
+  }
+  // New citation
+  let item={ id:Date.now(), type:currentType, typeLabel:TYPES[currentType].label, icon:TYPES[currentType].icon, html:currentCitation, text:d.textContent||d.innerText, fields, date:new Date().toLocaleString('fr-FR') };
+  history.unshift(item); if(history.length>50) history=history.slice(0,50);
+  localStorage.setItem('citatio_history',JSON.stringify(history)); renderHistory(); showToast('✓ Sauvegardée');
+  clearFields();
+  setResult('');
+}
+
+function updateSaveButton(editMode){
+  let btn=document.querySelector('#result-actions .btn-save');
+  if(!btn) return;
+  if(editMode){
+    btn.innerHTML='<i class="fas fa-check"></i> Mettre à jour';
+    btn.style.background='var(--secondary)';
+    btn.style.color='white';
+    btn.style.borderColor='var(--secondary)';
+  } else {
+    btn.innerHTML='<i class="fas fa-save"></i> Sauvegarder';
+    btn.style.background='';
+    btn.style.color='';
+    btn.style.borderColor='';
+  }
+}
+
+function editHistoryItem(id){
+  let item=history.find(h=>h.id===id);
+  if(!item) return;
+
+  // Si même type déjà actif, pas besoin de re-render le form
+  if(currentType !== item.type){
+    selectType(item.type);
+  }
+
+  // Attendre le rendu du formulaire (renderForm est synchrone mais setupISBNField est async via setTimeout)
+  setTimeout(()=>{
+    // Remplir les champs
+    if(item.fields){
+      Object.entries(item.fields).forEach(([fid,val])=>{
+        let el=document.getElementById('f_'+fid);
+        if(el) el.value=val;
+      });
+    }
+    // Afficher la citation actuelle dans le résultat
+    currentFields={...(item.fields||{})};
+    currentCitation=citationHtmlOf(item);
+    setResult(currentCitation);
+
+    // Marquer l'édition APRÈS setResult (qui affiche le bouton)
+    currentEditId=id;
+    updateSaveButton(true);
+
+    // Scroll vers le formulaire
+    document.getElementById('form-card').scrollIntoView({behavior:'smooth', block:'start'});
+    showToast('✏ Modifiez puis cliquez "Mettre à jour"');
+  }, 100);
+}
+function plainTextOf(html){ let d=document.createElement('div'); d.innerHTML=html; return (d.textContent||d.innerText||'').trim(); }
+function citationHtmlOf(item){ return item.fields ? GENERATORS[item.type](item.fields) : item.html; }
+
+function toggleBiblioMode(){
+  biblioMode = document.getElementById('biblio-toggle').checked;
+  localStorage.setItem('citatio_biblio', biblioMode ? '1':'0');
+  // Régénère la citation affichée à partir des valeurs capturées au dernier "Générer"
+  // (le formulaire lui-même est vidé juste après avoir généré, donc on ne peut plus
+  // relire ses champs ici).
+  if(currentType && currentCitation && Object.keys(currentFields).length){
+    let html=GENERATORS[currentType](currentFields);
+    currentCitation=html; setResult(html);
+  }
+  renderHistory();
+}
+
+function toggleHistorySort(){
+  historySortAlpha = !historySortAlpha;
+  localStorage.setItem('citatio_sort', historySortAlpha ? 'alpha':'date');
+  updateSortButtonLabel();
+  renderHistory();
+}
+function updateSortButtonLabel(){
+  let btn=document.getElementById('sort-toggle-btn');
+  if(!btn) return;
+  btn.innerHTML = historySortAlpha
+    ? '<i class="fas fa-clock"></i> Trier par date'
+    : '<i class="fas fa-sort-alpha-down"></i> Trier A→Z';
+}
+
+function renderHistory(){
+  let list=document.getElementById('history-list'), cnt=document.getElementById('history-count');
+  cnt.textContent=history.length;
+  if(!history.length){ list.innerHTML='<p class="history-empty">Aucune citation sauvegardée.</p>'; return;}
+  list.innerHTML='';
+  let entries = history.map(item=>({ item, html: citationHtmlOf(item) }));
+  if(historySortAlpha){
+    entries.sort((a,b)=> plainTextOf(a.html).localeCompare(plainTextOf(b.html), 'fr', {sensitivity:'base'}));
+  }
+  entries.forEach(({item, html})=>{
+    let div=document.createElement('div'); div.className='history-item';
+    div.innerHTML=`<div class="history-item-content"><div class="history-type"><i class="${item.icon}"></i> ${item.typeLabel}</div><div class="history-text">${html}</div><div class="history-date"><i class="far fa-calendar-alt"></i> ${item.date}</div></div><div class="history-actions"><button class="btn-icon" title="Modifier" onclick="editHistoryItem(${item.id})"><i class="fas fa-pen"></i></button><button class="btn-icon" onclick="copyHistoryItem(${item.id})"><i class="fas fa-copy"></i></button><button class="btn-icon danger" onclick="deleteHistoryItem(${item.id})"><i class="fas fa-trash-alt"></i></button></div>`;
+    list.appendChild(div);
+  });
+}
+function copyHistoryItem(id){
+  let item=history.find(h=>h.id===id);
+  if(!item) return;
+  let html=citationHtmlOf(item);
+  let text=plainTextOf(html);
+  if(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    let htmlBlob=new Blob([html],{type:'text/html'});
+    let textBlob=new Blob([text],{type:'text/plain'});
+    navigator.clipboard.write([new ClipboardItem({'text/html':htmlBlob,'text/plain':textBlob})])
+      .then(()=>showToast('✓ Copié !'))
+      .catch(()=>navigator.clipboard.writeText(text).then(()=>showToast('✓ Copié !')));
+  } else {
+    navigator.clipboard.writeText(text).then(()=>showToast('✓ Copié !'));
+  }
+}
 function deleteHistoryItem(id){ history=history.filter(h=>h.id!==id); localStorage.setItem('citatio_history',JSON.stringify(history)); renderHistory();}
 function clearHistory(){ if(history.length){ history=[]; localStorage.setItem('citatio_history','[]'); renderHistory(); showToast('Historique effacé.');}}
-function resetForm(){ if(!currentType) return; TYPES[currentType].fields.forEach(f=>{ let el=document.getElementById('f_'+f.id); if(el) el.value=''; let err=document.getElementById('err_'+f.id); if(err) err.classList.remove('visible'); }); setResult('');}
+function clearFields(){ if(!currentType) return; TYPES[currentType].fields.forEach(f=>{ let el=document.getElementById('f_'+f.id); if(el){ el.value=''; el.classList.remove('error'); } let err=document.getElementById('err_'+f.id); if(err) err.classList.remove('visible'); }); }
+function resetForm(){ if(!currentType) return; clearFields(); currentEditId=null; currentFields={}; updateSaveButton(false); setResult('');}
 function showToast(msg){ let t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2500);}
 function quitterApplication(){ window.top.location.href='https://outils-online.github.io/Acceuil/';}
 
@@ -2169,6 +2371,16 @@ async function fetchMetadataFromURL(url) {
     return;
   }
   if (!url.startsWith('http')) url = 'https://' + url;
+
+  // Vider tous les champs sauf l'URL avant de remplir les nouvelles données
+  if(currentType){
+    TYPES[currentType].fields.forEach(f=>{
+      if(f.id==='url') return; // conserver l'URL saisie
+      let el=document.getElementById('f_'+f.id); if(el) el.value='';
+      let err=document.getElementById('err_'+f.id); if(err) err.classList.remove('visible');
+    });
+  }
+  setResult('');
 
   let fb = document.getElementById('url-feedback');
   if (fb) fb.textContent = '⏳ Extraction des données en cours...';
@@ -2257,7 +2469,7 @@ function setupURLField() {
 // ================= MODULE ISBN COMPLET (réparé) =================
 function setField(id, value) {
   let el = document.getElementById('f_'+id);
-  if(el && value && !el.value.trim()) el.value = value;
+  if(el && value !== undefined && value !== null) el.value = value;
 }
 function extractYear(s) { return (s||'').match(/\d{4}/)?.[0] || ''; }
 function splitAuthor(name) {
@@ -2383,6 +2595,15 @@ async function fillFromBNFDublinCore(xmlText) {
 async function fetchISBN(isbn) {
   let clean = isbn.replace(/[^0-9Xx]/g, '').toUpperCase();
   if (clean.length !== 10 && clean.length !== 13) return false;
+
+  // Vider tous les champs sauf l'ISBN avant de remplir les nouvelles données
+  if(currentType){
+    TYPES[currentType].fields.forEach(f=>{
+      if(f.id==='isbn') return;
+      let el=document.getElementById('f_'+f.id); if(el) el.value='';
+    });
+  }
+
   let fb = document.getElementById('isbn-feedback');
 
   // 1. BnF UNIMARC — requête adj (correspondance exacte), maximumRecords=3
@@ -2695,6 +2916,8 @@ window.stopScanner = stopScanner;
 renderTypeButtons();
 renderHistory();
 setupISBNField();
+document.getElementById('biblio-toggle').checked = biblioMode;
+updateSortButtonLabel();
 
     // Dès que la page est chargée, on prévient le parent (index.html)
     window.onload = function() {
